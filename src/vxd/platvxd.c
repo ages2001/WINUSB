@@ -1859,7 +1859,7 @@ u32 __cdecl vxd_control(u32 msg, u32 vm, u32 edx, u32 esi, u32 edi)
 {
     (void)esi; (void)edi;
     /* /D: the life of the MS-DOS boxes (VM_Not_Executeable: EDX = the reason) */
-    if (cb && (cb->opts & OPT_DEBUG) && msg >= 0x07 && msg <= 0x0C && vm != sysvm)
+    if (msg >= 0x07 && msg <= 0x0C && cb && (cb->opts & OPT_DEBUG) && vm != sysvm)
         kprintf("vxd: VM %08lx %s %08lx\n", vm, msg == 0x07 ? "create" : msg == 0x08 ? "critical init" :
                 msg == 0x09 ? "init" : msg == 0x0A ? "terminate" : msg == 0x0B ? "not executeable" : "destroy", edx);
     switch (msg) {
