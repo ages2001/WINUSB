@@ -497,6 +497,19 @@ void __cdecl svc_wb_log(const char *s)
     kprintf("wdm: %s\n", s);
 }
 
+/* Do not offer a new mass-storage devnode to IOS until at least one of its
+   block units exists. An empty optical drive is already a valid IOS unit. */
+static int msc_has_ios_unit(u16 id)
+{
+    int i;
+    for (i = 0; i < blk_count(); i++) {
+        struct blkdev *d = blk_get(i);
+        if (d && d->kind == DK_USB && d->owner == id && (d->present || d->cdrom))
+            return 1;
+    }
+    return 0;
+}
+
 void pkg_sync(void)
 {
     struct winapireq rq;
@@ -525,6 +538,13 @@ void pkg_sync(void)
             p->seen = 1;
             continue;
         }
+        /* MSC media may become ready only on a later msc_tick(). Creating the
+           devnode now can make WINUSB.PDR return AEP_NO_MORE_DEVICES before
+           any unit exists. Leave it to the next periodic scan instead.
+           Keep existing devnodes above: do not remove a mounted device. */
+        if ((t[i].driver == UD_BOT || t[i].driver == UD_UAS) &&
+            !msc_has_ios_unit(t[i].id))
+            continue;
         create_child(t, n, &t[i]);
     }
     vmm_heap_free(t);
