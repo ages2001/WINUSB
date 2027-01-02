@@ -1,0 +1,39 @@
+name: WINUSB MSC delayed readiness
+on:
+  push:
+    branches: ["fix/msc-delayed-readiness"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y nasm
+      - name: Install Open Watcom
+        run: |
+          mkdir -p "$RUNNER_TEMP/ow"
+          curl -fL --retry 3 https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz -o "$RUNNER_TEMP/ow.tar.xz"
+          tar -xJf "$RUNNER_TEMP/ow.tar.xz" -C "$RUNNER_TEMP/ow"
+          test -x "$RUNNER_TEMP/ow/binl64/wcc386"
+      - name: Build WINUSB using the branch's original build script
+        run: |
+          WATCOM="$RUNNER_TEMP/ow" PKGS=usb OBJ="$RUNNER_TEMP/winusb-obj" OUT="$RUNNER_TEMP/winusb-package" bash src/build.sh
+          test -s "$RUNNER_TEMP/winusb-package/WIN9X/WINUSB.VXD"
+          mkdir -p build-output/driver build-output/package
+          cp "$RUNNER_TEMP/winusb-package/WIN9X/WINUSB.VXD" build-output/driver/
+          cp "$RUNNER_TEMP/winusb-obj/usb/vxd/vxd.map" build-output/driver/winusb.map
+          cp -R "$RUNNER_TEMP/winusb-package/." build-output/package/
+          git rev-parse HEAD > build-output/driver/COMMIT.txt
+          cp build-output/driver/COMMIT.txt build-output/package/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WINUSB-msc-delayed-readiness-vxd
+          path: build-output/driver/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WINUSB-msc-delayed-readiness-package
+          path: build-output/package/
+          if-no-files-found: error
